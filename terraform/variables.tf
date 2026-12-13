@@ -43,13 +43,13 @@ variable "force_destroy" {
 variable "github_org" {
   description = "GitHub organization or username for OIDC CI/CD role"
   type        = string
-  default     = "dev3108"
+  default     = "AyushSriva2598"
 }
 
 variable "github_repo" {
   description = "GitHub repository name for OIDC CI/CD role"
   type        = string
-  default     = "resume-engine"
+  default     = "Resume-Engine"
 }
 
 # ---------- Parser (CPU-heavy) ----------

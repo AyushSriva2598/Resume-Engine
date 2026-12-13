@@ -61,7 +61,7 @@ jobs:
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - uses: hashicorp/setup-terraform@v3
@@ -71,7 +71,7 @@ jobs:
           cd ${{ env.TF_DIR }}
           terraform init \
             -backend-config="bucket=recruitflow-tf-state-$(aws sts get-caller-identity --query Account --output text)" \
-            -backend-config="key=terraform.tfstate" \
+            -backend-config="key=recruitflow/terraform.tfstate" \
             -backend-config="region=${{ env.AWS_REGION }}" \
             -backend-config="dynamodb_table=recruitflow-tf-lock" \
             -backend-config="encrypt=true"

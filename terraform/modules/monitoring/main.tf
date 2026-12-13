@@ -220,8 +220,8 @@ resource "aws_cloudwatch_dashboard" "main" {
           metrics = [
             ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.parse_queue_name, { label = "Parse Queue" }],
             ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.score_queue_name, { label = "Score Queue" }],
-            ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.parse_dlq_name,   { label = "Parse DLQ", color = "#d62728" }],
-            ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.score_dlq_name,   { label = "Score DLQ", color = "#ff7f0e" }]
+            ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.parse_dlq_name, { label = "Parse DLQ", color = "#d62728" }],
+            ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.score_dlq_name, { label = "Score DLQ", color = "#ff7f0e" }]
           ]
           period = 60
         }
@@ -295,9 +295,9 @@ resource "aws_cloudwatch_dashboard" "main" {
           stacked = false
           region  = var.aws_region
           metrics = [
-            ["AWS/SQS", "NumberOfMessagesSent",    "QueueName", var.parse_queue_name, { label = "Parse Enqueued", stat = "Sum" }],
-            ["AWS/SQS", "NumberOfMessagesDeleted",  "QueueName", var.parse_queue_name, { label = "Parse Completed", stat = "Sum" }],
-            ["AWS/SQS", "NumberOfMessagesDeleted",  "QueueName", var.score_queue_name, { label = "Score Completed", stat = "Sum" }]
+            ["AWS/SQS", "NumberOfMessagesSent", "QueueName", var.parse_queue_name, { label = "Parse Enqueued", stat = "Sum" }],
+            ["AWS/SQS", "NumberOfMessagesDeleted", "QueueName", var.parse_queue_name, { label = "Parse Completed", stat = "Sum" }],
+            ["AWS/SQS", "NumberOfMessagesDeleted", "QueueName", var.score_queue_name, { label = "Score Completed", stat = "Sum" }]
           ]
           period = 60
         }
@@ -376,7 +376,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 24
         height = 3
         properties = {
-          title  = "Alarm Status"
+          title = "Alarm Status"
           alarms = [
             aws_cloudwatch_metric_alarm.parse_dlq.arn,
             aws_cloudwatch_metric_alarm.score_dlq.arn,

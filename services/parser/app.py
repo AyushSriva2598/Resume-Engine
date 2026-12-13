@@ -239,14 +239,14 @@ def main() -> None:
                 succeeded = _process_message(body)
                 total = len(body.get("Records", [body]))
 
-                if succeeded > 0:
+                if succeeded == total:
                     sqs.delete_message(
                         QueueUrl=PARSE_QUEUE_URL,
                         ReceiptHandle=receipt,
                     )
                     log.info("Deleted message (%d/%d records ok)", succeeded, total)
                 else:
-                    log.error("All %d records failed — leaving for retry/DLQ", total)
+                    log.error("%d/%d records failed — leaving for retry/DLQ", total - succeeded, total)
                     _retry_soon(receipt)
 
             except Exception as exc:

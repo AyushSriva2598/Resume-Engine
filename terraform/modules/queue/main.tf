@@ -22,9 +22,9 @@ resource "aws_sqs_queue" "parse_dlq" {
 # ---------- Parse Queue ----------
 resource "aws_sqs_queue" "parse" {
   name                       = "${var.project_prefix}-parse-queue"
-  visibility_timeout_seconds = 300 # 5 min — must exceed max processing time per resume
+  visibility_timeout_seconds = 300    # 5 min — must exceed max processing time per resume
   message_retention_seconds  = 345600 # 4 days — messages survive total compute loss
-  receive_wait_time_seconds  = 20 # Long polling — reduces empty receives and cost
+  receive_wait_time_seconds  = 20     # Long polling — reduces empty receives and cost
   sqs_managed_sse_enabled    = true
 
   redrive_policy = jsonencode({

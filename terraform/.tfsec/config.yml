@@ -1,0 +1,10 @@
+---
+# tfsec configuration — triaged findings with justifications
+# See: https://aquasecurity.github.io/tfsec/latest/guides/configuration/config/
+
+severity_overrides:
+  # Wildcard resources on API-level actions that don't support resource ARNs
+  aws-iam-no-policy-wildcards:
+    severity: LOW
+
+minimum_severity: LOW

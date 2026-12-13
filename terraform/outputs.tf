@@ -80,3 +80,7 @@ output "dashboard_url" {
 output "ci_role_arn" {
   value = module.oidc.ci_role_arn
 }
+
+output "ci_plan_role_arn" {
+  value = module.oidc.ci_plan_role_arn
+}

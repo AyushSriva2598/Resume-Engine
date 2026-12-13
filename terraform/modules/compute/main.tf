@@ -87,15 +87,21 @@ resource "aws_iam_role_policy" "parser_task" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ReadInputBucket"
-        Effect = "Allow"
-        Action = ["s3:GetObject"]
+        Sid      = "ReadInputBucket"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
         Resource = ["${var.input_bucket_arn}/*"]
       },
       {
-        Sid    = "WriteProcessedBucket"
-        Effect = "Allow"
-        Action = ["s3:PutObject"]
+        Sid      = "ReadProcessedBucket"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = ["${var.processed_bucket_arn}/parsed/*"]
+      },
+      {
+        Sid      = "WriteProcessedBucket"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
         Resource = ["${var.processed_bucket_arn}/*"]
       },
       {
@@ -110,15 +116,15 @@ resource "aws_iam_role_policy" "parser_task" {
         Resource = [var.parse_queue_arn]
       },
       {
-        Sid    = "SendToScoreQueue"
-        Effect = "Allow"
-        Action = ["sqs:SendMessage"]
+        Sid      = "SendToScoreQueue"
+        Effect   = "Allow"
+        Action   = ["sqs:SendMessage"]
         Resource = [var.score_queue_arn]
       },
       {
-        Sid    = "EmitMetrics"
-        Effect = "Allow"
-        Action = ["cloudwatch:PutMetricData"]
+        Sid      = "EmitMetrics"
+        Effect   = "Allow"
+        Action   = ["cloudwatch:PutMetricData"]
         Resource = ["*"]
         Condition = {
           StringEquals = {
@@ -167,9 +173,9 @@ resource "aws_iam_role_policy" "scorer_task" {
         Resource = [var.score_queue_arn]
       },
       {
-        Sid    = "ReadProcessedBucket"
-        Effect = "Allow"
-        Action = ["s3:GetObject"]
+        Sid      = "ReadProcessedBucket"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
         Resource = ["${var.processed_bucket_arn}/*"]
       },
       {
@@ -195,9 +201,9 @@ resource "aws_iam_role_policy" "scorer_task" {
         ]
       },
       {
-        Sid    = "EmitMetrics"
-        Effect = "Allow"
-        Action = ["cloudwatch:PutMetricData"]
+        Sid      = "EmitMetrics"
+        Effect   = "Allow"
+        Action   = ["cloudwatch:PutMetricData"]
         Resource = ["*"]
         Condition = {
           StringEquals = {
@@ -227,10 +233,10 @@ resource "aws_ecs_task_definition" "parser" {
     essential = true
 
     environment = [
-      { name = "PARSE_QUEUE_URL",     value = var.parse_queue_url },
-      { name = "SCORE_QUEUE_URL",     value = var.score_queue_url },
-      { name = "PROCESSED_BUCKET",    value = var.processed_bucket_name },
-      { name = "AWS_DEFAULT_REGION",  value = var.aws_region }
+      { name = "PARSE_QUEUE_URL", value = var.parse_queue_url },
+      { name = "SCORE_QUEUE_URL", value = var.score_queue_url },
+      { name = "PROCESSED_BUCKET", value = var.processed_bucket_name },
+      { name = "AWS_DEFAULT_REGION", value = var.aws_region }
     ]
 
     logConfiguration = {
@@ -264,10 +270,10 @@ resource "aws_ecs_task_definition" "scorer" {
     essential = true
 
     environment = [
-      { name = "SCORE_QUEUE_URL",    value = var.score_queue_url },
-      { name = "JD_TABLE_NAME",      value = var.jd_table_name },
+      { name = "SCORE_QUEUE_URL", value = var.score_queue_url },
+      { name = "JD_TABLE_NAME", value = var.jd_table_name },
       { name = "RESULTS_TABLE_NAME", value = var.results_table_name },
-      { name = "PROCESSED_BUCKET",   value = var.processed_bucket_name },
+      { name = "PROCESSED_BUCKET", value = var.processed_bucket_name },
       { name = "AWS_DEFAULT_REGION", value = var.aws_region }
     ]
 
@@ -306,11 +312,9 @@ resource "aws_ecs_service" "parser" {
   network_configuration {
     subnets          = var.subnet_ids
     security_groups  = [var.security_group_id]
-    assign_public_ip = true # Required for public subnets (demo). Production: private subnets + NAT.
+    assign_public_ip = true #tfsec:ignore:aws-ecs-no-public-ingress demo uses public subnets; production: private + NAT
   }
 
-  # Allow ECS to manage desired_count via autoscaling; ignore task_definition
-  # so terraform apply does not revert a CI-deployed image.
   lifecycle {
     ignore_changes = [desired_count, task_definition]
   }
@@ -337,7 +341,7 @@ resource "aws_ecs_service" "scorer" {
   network_configuration {
     subnets          = var.subnet_ids
     security_groups  = [var.security_group_id]
-    assign_public_ip = true
+    assign_public_ip = true #tfsec:ignore:aws-ecs-no-public-ingress demo uses public subnets
   }
 
   lifecycle {

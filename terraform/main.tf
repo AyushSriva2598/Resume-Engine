@@ -64,17 +64,17 @@ module "compute" {
   score_queue_name = module.queue.score_queue_name
 
   # Sizing (from root variables or defaults)
-  parser_cpu             = var.parser_cpu
-  parser_memory          = var.parser_memory
-  parser_min_tasks       = var.parser_min_tasks
-  parser_max_tasks       = var.parser_max_tasks
-  parser_scaling_target  = var.parser_scaling_target
-  scorer_cpu             = var.scorer_cpu
-  scorer_memory          = var.scorer_memory
-  scorer_min_tasks       = var.scorer_min_tasks
-  scorer_max_tasks       = var.scorer_max_tasks
-  scorer_scaling_target  = var.scorer_scaling_target
-  image_tag              = var.image_tag
+  parser_cpu            = var.parser_cpu
+  parser_memory         = var.parser_memory
+  parser_min_tasks      = var.parser_min_tasks
+  parser_max_tasks      = var.parser_max_tasks
+  parser_scaling_target = var.parser_scaling_target
+  scorer_cpu            = var.scorer_cpu
+  scorer_memory         = var.scorer_memory
+  scorer_min_tasks      = var.scorer_min_tasks
+  scorer_max_tasks      = var.scorer_max_tasks
+  scorer_scaling_target = var.scorer_scaling_target
+  image_tag             = var.image_tag
 }
 
 # ---------- Monitoring ----------
@@ -107,12 +107,16 @@ module "cost" {
 module "oidc" {
   source = "./modules/oidc"
 
-  github_org             = var.github_org
-  github_repo            = var.github_repo
-  project_prefix         = var.project_prefix
-  ecr_arns               = [module.storage.parser_ecr_arn, module.storage.scorer_ecr_arn]
-  ecs_cluster_arn        = module.compute.cluster_arn
-  ecs_service_arns       = [module.compute.parser_service_arn, module.compute.scorer_service_arn]
+  github_org              = var.github_org
+  github_repo             = var.github_repo
+  project_prefix          = var.project_prefix
+  ecr_arns                = [module.storage.parser_ecr_arn, module.storage.scorer_ecr_arn]
+  ecs_cluster_arn         = module.compute.cluster_arn
+  ecs_service_arns        = [module.compute.parser_service_arn, module.compute.scorer_service_arn]
   task_execution_role_arn = module.compute.execution_role_arn
-  task_role_arns         = [module.compute.parser_task_role_arn, module.compute.scorer_task_role_arn]
+  task_role_arns          = [module.compute.parser_task_role_arn, module.compute.scorer_task_role_arn]
+  state_bucket_arn        = "arn:aws:s3:::recruitflow-tf-state-${data.aws_caller_identity.current.account_id}"
+  lock_table_arn          = "arn:aws:dynamodb:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/recruitflow-tf-lock"
 }
+
+data "aws_caller_identity" "current" {}

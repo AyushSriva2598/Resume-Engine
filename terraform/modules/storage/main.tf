@@ -43,6 +43,22 @@ resource "aws_s3_bucket_versioning" "input" {
   versioning_configuration { status = "Enabled" }
 }
 
+resource "aws_s3_bucket_lifecycle_configuration" "input" {
+  bucket = aws_s3_bucket.input.id
+
+  rule {
+    id     = "expire-old-versions"
+    status = "Enabled"
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.input]
+}
+
 # Allow S3 to send messages to the parse queue
 resource "aws_sqs_queue_policy" "parse_s3_policy" {
   queue_url = var.parse_queue_url
@@ -67,8 +83,8 @@ resource "aws_s3_bucket_notification" "input_to_parse" {
   bucket = aws_s3_bucket.input.id
 
   queue {
-    queue_arn     = var.parse_queue_arn
-    events        = ["s3:ObjectCreated:*"]
+    queue_arn = var.parse_queue_arn
+    events    = ["s3:ObjectCreated:*"]
   }
 
   # The queue policy must exist before S3 can send to it
@@ -113,6 +129,22 @@ resource "aws_s3_bucket_versioning" "processed" {
   versioning_configuration { status = "Enabled" }
 }
 
+resource "aws_s3_bucket_lifecycle_configuration" "processed" {
+  bucket = aws_s3_bucket.processed.id
+
+  rule {
+    id     = "expire-old-versions"
+    status = "Enabled"
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.processed]
+}
+
 # ---------- DynamoDB: Job Descriptions ----------
 resource "aws_dynamodb_table" "job_descriptions" {
   name         = "${var.project_prefix}-job-descriptions"
@@ -124,8 +156,12 @@ resource "aws_dynamodb_table" "job_descriptions" {
     type = "S"
   }
 
-  server_side_encryption {
+  point_in_time_recovery {
     enabled = true
+  }
+
+  server_side_encryption {
+    enabled = true #tfsec:ignore:aws-dynamodb-enable-at-rest-encryption uses AWS-managed CMK; customer CMK adds cost with no benefit for a demo
   }
 
   tags = {
@@ -165,8 +201,12 @@ resource "aws_dynamodb_table" "results" {
     projection_type = "ALL"
   }
 
+  point_in_time_recovery {
+    enabled = true
+  }
+
   server_side_encryption {
-    enabled = true # KMS (AWS-managed key)
+    enabled = true #tfsec:ignore:aws-dynamodb-enable-at-rest-encryption uses AWS-managed CMK
   }
 
   tags = {

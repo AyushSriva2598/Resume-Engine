@@ -37,3 +37,13 @@ variable "task_role_arns" {
   description = "List of ECS task role ARNs (for iam:PassRole)"
   type        = list(string)
 }
+
+variable "state_bucket_arn" {
+  description = "ARN of the S3 bucket holding Terraform remote state"
+  type        = string
+}
+
+variable "lock_table_arn" {
+  description = "ARN of the DynamoDB table used for Terraform state locking"
+  type        = string
+}

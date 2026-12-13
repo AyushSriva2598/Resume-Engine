@@ -58,8 +58,10 @@ tagged with the commit SHA (OIDC, no keys) → ECS rolling deploy (`wait-for-ser
 
 ## Security (accurate)
 IAM roles only, no keys · Parser can't write results / Scorer can't read raw input · S3 public access blocked, SSE-KMS ·
-DynamoDB + SQS encrypted at rest · containers run non-root · Trivy in CI · ECR immutable tags.
-**Not implemented:** private subnets/NAT and VPC endpoints (demo uses public subnets; documented production hardening).
+DynamoDB + SQS encrypted at rest · containers run non-root · Trivy in CI · ECR immutable tags ·
+S3 gateway + DynamoDB gateway VPC endpoints (free) keep bulk data traffic off the IGW.
+**Not implemented:** private subnets + NAT gateway (demo uses public subnets); interface VPC endpoints omitted
+(~$29/month exceeds the $10 budget in a public-subnet topology — they belong with private subnets).
 
 ## Rubric map (70)
 Architecture 8 · AWS integration 12 · IaC 10 · CI/CD 10 · Security 8 · Monitoring 7 · Cost 3 · Documentation 5 · Demo/viva 7.

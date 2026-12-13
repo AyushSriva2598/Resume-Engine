@@ -145,17 +145,23 @@ jobs:
           cluster: ${{ env.ECS_CLUSTER }}
           wait-for-service-stability: true
 
-      - name: Smoke test — verify running tasks
+      - name: Smoke test — verify deployed task definition
         if: success()
         run: |
-          RUNNING=$(aws ecs describe-services --cluster $ECS_CLUSTER \
-            --services ${{ inputs.ecs_service }} \
-            --query 'services[0].runningCount' --output text)
-          DESIRED=$(aws ecs describe-services --cluster $ECS_CLUSTER \
-            --services ${{ inputs.ecs_service }} \
-            --query 'services[0].desiredCount' --output text)
+          SVC_JSON=$(aws ecs describe-services --cluster $ECS_CLUSTER \
+            --services ${{ inputs.ecs_service }} --query 'services[0]' --output json)
+          LIVE_TD=$(echo "$SVC_JSON" | jq -r '.taskDefinition')
+          DEPLOYED_TD="${{ steps.ecs-deploy.outputs.task-definition-arn }}"
+          RUNNING=$(echo "$SVC_JSON" | jq -r '.runningCount')
+          DESIRED=$(echo "$SVC_JSON" | jq -r '.desiredCount')
+          echo "Live task def:     $LIVE_TD"
+          echo "Deployed task def: $DEPLOYED_TD"
           echo "Running: $RUNNING / Desired: $DESIRED"
-          if [ "$RUNNING" -lt "$DESIRED" ]; then
+          if [ "$LIVE_TD" != "$DEPLOYED_TD" ]; then
+            echo "::error::Smoke test failed — service is not running the deployed task definition"
+            exit 1
+          fi
+          if [ "$DESIRED" -gt 0 ] && [ "$RUNNING" -lt "$DESIRED" ]; then
             echo "::error::Smoke test failed — running ($RUNNING) < desired ($DESIRED)"
             exit 1
           fi
