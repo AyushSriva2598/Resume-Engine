@@ -191,9 +191,9 @@ def _process_message(body: dict) -> int:
             _process_record(record)
             succeeded += 1
         except Exception:
-            log.exception("Failed to process record key=%s",
-                          record.get("s3", {}).get("object", {}).get("key",
-                          record.get("key", "?")))
+            failed_key = record.get("s3", {}).get("object", {}).get(
+                "key", record.get("key", "?"))
+            log.exception("Failed to process record key=%s", failed_key)
     return succeeded
 
 
