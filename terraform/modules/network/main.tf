@@ -1,11 +1,4 @@
-# ──────────────────────────────────────────────────────────────
-# Network module — VPC, subnets, IGW, route table, security group
-#
-# PRODUCTION NOTE: This uses public subnets for simplicity in a
-# college demo. In production, ECS tasks would run in PRIVATE
-# subnets with a NAT Gateway for outbound access, and VPC
-# endpoints for S3/SQS/DynamoDB/ECR/CloudWatch to avoid NAT costs.
-# ──────────────────────────────────────────────────────────────
+data "aws_region" "current" {}
 
 data "aws_availability_zones" "available" {
   state = "available"
@@ -79,11 +72,11 @@ resource "aws_security_group" "ecs_tasks" {
   description = "ECS tasks - egress only (pull from SQS, write to S3/DynamoDB)"
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
-    description = "Allow all outbound - needed for ECR pull, SQS, S3, DynamoDB, CloudWatch"
+    description = "HTTPS outbound - ECR, SQS, S3, DynamoDB, CloudWatch"
   }
 
   tags = {
@@ -94,5 +87,112 @@ resource "aws_security_group" "ecs_tasks" {
 
   lifecycle {
     create_before_destroy = true
+  }
+}
+
+# ── VPC Endpoints ─────────────────────────────────────────────
+# Gateway endpoints (free) for S3 and DynamoDB
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id            = aws_vpc.main.id
+  service_name      = "com.amazonaws.${data.aws_region.current.name}.s3"
+  vpc_endpoint_type = "Gateway"
+  route_table_ids   = [aws_route_table.public.id]
+
+  tags = {
+    Name    = "${var.project_prefix}-vpce-s3"
+    Project = var.project_prefix
+  }
+}
+
+resource "aws_vpc_endpoint" "dynamodb" {
+  vpc_id            = aws_vpc.main.id
+  service_name      = "com.amazonaws.${data.aws_region.current.name}.dynamodb"
+  vpc_endpoint_type = "Gateway"
+  route_table_ids   = [aws_route_table.public.id]
+
+  tags = {
+    Name    = "${var.project_prefix}-vpce-dynamodb"
+    Project = var.project_prefix
+  }
+}
+
+# Security group for interface endpoints — HTTPS from VPC CIDR only
+resource "aws_security_group" "vpc_endpoints" {
+  name_prefix = "${var.project_prefix}-vpce-"
+  vpc_id      = aws_vpc.main.id
+  description = "Allow HTTPS from VPC CIDR to interface VPC endpoints"
+
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = [aws_vpc.main.cidr_block]
+    description = "HTTPS from VPC"
+  }
+
+  tags = {
+    Name    = "${var.project_prefix}-vpce-sg"
+    Project = var.project_prefix
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+# Interface endpoints for ECR, SQS, CloudWatch Logs
+resource "aws_vpc_endpoint" "ecr_api" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${data.aws_region.current.name}.ecr.api"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = aws_subnet.public[*].id
+  security_group_ids  = [aws_security_group.vpc_endpoints.id]
+  private_dns_enabled = true
+
+  tags = {
+    Name    = "${var.project_prefix}-vpce-ecr-api"
+    Project = var.project_prefix
+  }
+}
+
+resource "aws_vpc_endpoint" "ecr_dkr" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${data.aws_region.current.name}.ecr.dkr"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = aws_subnet.public[*].id
+  security_group_ids  = [aws_security_group.vpc_endpoints.id]
+  private_dns_enabled = true
+
+  tags = {
+    Name    = "${var.project_prefix}-vpce-ecr-dkr"
+    Project = var.project_prefix
+  }
+}
+
+resource "aws_vpc_endpoint" "sqs" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${data.aws_region.current.name}.sqs"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = aws_subnet.public[*].id
+  security_group_ids  = [aws_security_group.vpc_endpoints.id]
+  private_dns_enabled = true
+
+  tags = {
+    Name    = "${var.project_prefix}-vpce-sqs"
+    Project = var.project_prefix
+  }
+}
+
+resource "aws_vpc_endpoint" "logs" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${data.aws_region.current.name}.logs"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = aws_subnet.public[*].id
+  security_group_ids  = [aws_security_group.vpc_endpoints.id]
+  private_dns_enabled = true
+
+  tags = {
+    Name    = "${var.project_prefix}-vpce-logs"
+    Project = var.project_prefix
   }
 }

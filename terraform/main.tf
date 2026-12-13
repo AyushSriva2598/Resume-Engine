@@ -27,6 +27,7 @@ module "storage" {
   environment     = var.environment
   parse_queue_arn = module.queue.parse_queue_arn
   parse_queue_url = module.queue.parse_queue_url
+  force_destroy   = var.force_destroy
 }
 
 # ---------- Compute ----------
@@ -91,4 +92,27 @@ module "monitoring" {
   parse_dlq_name      = module.queue.parse_dlq_name
   score_dlq_name      = module.queue.score_dlq_name
   alert_email         = var.alert_email
+}
+
+# ---------- Cost ----------
+module "cost" {
+  source = "./modules/cost"
+
+  project_prefix = var.project_prefix
+  budget_limit   = var.budget_limit
+  alert_email    = var.alert_email
+}
+
+# ---------- OIDC (GitHub Actions CI/CD) ----------
+module "oidc" {
+  source = "./modules/oidc"
+
+  github_org             = var.github_org
+  github_repo            = var.github_repo
+  project_prefix         = var.project_prefix
+  ecr_arns               = [module.storage.parser_ecr_arn, module.storage.scorer_ecr_arn]
+  ecs_cluster_arn        = module.compute.cluster_arn
+  ecs_service_arns       = [module.compute.parser_service_arn, module.compute.scorer_service_arn]
+  task_execution_role_arn = module.compute.execution_role_arn
+  task_role_arns         = [module.compute.parser_task_role_arn, module.compute.scorer_task_role_arn]
 }

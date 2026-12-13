@@ -126,3 +126,4 @@ resume-scaling:
 cleanup:            ## Pre-demo reset: ECS -> 0, empty buckets/table, purge queues + DLQs
 	$(PY) scripts/cleanup.py
 	-scripts/scaling.sh resume
+

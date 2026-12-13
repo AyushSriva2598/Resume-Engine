@@ -16,3 +16,9 @@ variable "parse_queue_url" {
   description = "URL of the parse SQS queue (for queue policy)"
   type        = string
 }
+
+variable "force_destroy" {
+  description = "Allow terraform destroy to delete non-empty buckets. Set false for production."
+  type        = bool
+  default     = true
+}

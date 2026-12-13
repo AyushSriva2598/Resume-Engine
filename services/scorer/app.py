@@ -39,20 +39,32 @@ REGION = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
 RETRY_DELAY_SECONDS = int(os.environ.get("RETRY_DELAY_SECONDS", "20"))
 METRIC_NAMESPACE = "RecruitFlow"
 
-MAX_MESSAGES = 10          # SQS batch size (1–10)
+MAX_MESSAGES = 10          # SQS batch size (1-10)
 WAIT_SECONDS = 20          # long-poll duration
-IDLE_BACKOFF = 5            # sleep when queue is empty
+IDLE_BACKOFF = 5           # sleep when queue is empty
 
 # ---------------------------------------------------------------------------
-# Logging
+# Structured JSON logging (CloudWatch Logs Insights friendly)
 # ---------------------------------------------------------------------------
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%Y-%m-%dT%H:%M:%S",
-    stream=sys.stdout,
-)
+
+class _JSONFormatter(logging.Formatter):
+    def format(self, record):
+        entry = {
+            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
+            "level": record.levelname,
+            "service": "scorer",
+            "message": record.getMessage(),
+        }
+        if record.exc_info and record.exc_info[0] is not None:
+            entry["exception"] = self.formatException(record.exc_info)
+        return json.dumps(entry, default=str)
+
+
+_handler = logging.StreamHandler(sys.stdout)
+_handler.setFormatter(_JSONFormatter())
+logging.root.handlers = [_handler]
+logging.root.setLevel(logging.INFO)
 logger = logging.getLogger("scorer")
 
 # ---------------------------------------------------------------------------
@@ -121,11 +133,29 @@ def _emit_duration_metric(duration_ms: float) -> None:
         logger.warning("Failed to emit ScoreDuration metric", exc_info=True)
 
 
-def _write_result(result: dict) -> None:
-    """Persist the scored result to DynamoDB."""
+def _write_result(result: dict) -> bool:
+    """Persist the scored result to DynamoDB.
+
+    Uses a conditional write keyed on parsed_at: if the same resume+JD
+    combination was already scored from the same parse run, it's a
+    duplicate SQS delivery and we skip.  A re-upload (new parsed_at) or
+    a JD swap always overwrites, so "swap JD without redeploy" works.
+    """
     item = _float_to_decimal(result)
     item["scored_at"] = datetime.now(timezone.utc).isoformat()
-    results_table.put_item(Item=item)
+    try:
+        results_table.put_item(
+            Item=item,
+            ConditionExpression=(
+                "attribute_not_exists(resume_id) OR parsed_at <> :pa"
+            ),
+            ExpressionAttributeValues={":pa": item.get("parsed_at", "")},
+        )
+        return True
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return False
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -154,10 +184,10 @@ def handle_message(message: dict) -> None:
     result["source_key"] = parsed.get("source_key", "")
     result["parsed_at"] = parsed.get("parsed_at", "")
 
-    # 4. Write result to DynamoDB — BEFORE deleting the SQS message
-    _write_result(result)
+    # 4. Write result to DynamoDB — idempotent conditional put
+    is_new = _write_result(result)
 
-    # 5. Delete message only after successful write
+    # 5. Delete message regardless — duplicate work is harmless once guarded
     sqs.delete_message(
         QueueUrl=SCORE_QUEUE_URL,
         ReceiptHandle=message["ReceiptHandle"],
@@ -165,13 +195,20 @@ def handle_message(message: dict) -> None:
 
     duration_ms = (time.monotonic() - start) * 1000
     _emit_duration_metric(duration_ms)
-    logger.info(
-        "Scored %s → %.1f (%s) in %.0f ms",
-        parsed.get("candidate_name", s3_key),
-        result["score"],
-        result["recommendation"],
-        duration_ms,
-    )
+
+    if is_new:
+        logger.info(
+            "Scored %s -> %.1f (%s) in %.0f ms",
+            parsed.get("candidate_name", s3_key),
+            result["score"],
+            result["recommendation"],
+            duration_ms,
+        )
+    else:
+        logger.info(
+            "Duplicate delivery for %s — already scored, skipping",
+            parsed.get("candidate_name", s3_key),
+        )
 
 
 # ---------------------------------------------------------------------------

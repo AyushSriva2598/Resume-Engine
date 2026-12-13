@@ -3,6 +3,14 @@
 Command-by-command companion to the demo script (Opening + Acts 1–6 + Closing, ~23 min).
 Every command below works against this repo as written.
 
+## Prerequisites
+
+- **AWS CLI v2** configured with credentials (`aws sts get-caller-identity`)
+- **Terraform ≥ 1.5** (uses `backend "s3" {}` partial config)
+- **Docker** running (`docker info`)
+- **Python 3.11+** with `pip` (for `make venv`)
+- **make** (GNU Make)
+
 ## 0. One-time setup (before the day)
 
 ```bash
@@ -101,11 +109,53 @@ See "Claims check" below before saying the security line.
 
 ---
 
+## Rollback & Recovery Runbook
+
+### Roll back a bad deployment
+```bash
+# Find the previous task definition revision
+aws ecs describe-services --cluster $CLUSTER --services $PARSER_SERVICE \
+  --query 'services[0].taskDefinition' --output text
+# e.g. arn:aws:ecs:us-east-1:456197018722:task-definition/recruitflow-parser:2
+# Roll back to revision N-1:
+aws ecs update-service --cluster $CLUSTER --service $PARSER_SERVICE \
+  --task-definition recruitflow-parser:<previous-revision> --force-new-deployment
+```
+The deployment circuit breaker (`compute/main.tf`) also auto-rolls back if new tasks fail health checks.
+
+### Drain / purge queues
+```bash
+aws sqs purge-queue --queue-url $PARSE_QUEUE
+aws sqs purge-queue --queue-url $SCORE_QUEUE
+```
+
+### Check DLQ depth
+```bash
+aws sqs get-queue-attributes --queue-url $PARSE_DLQ \
+  --attribute-names ApproximateNumberOfMessages --output text
+aws sqs get-queue-attributes --queue-url $SCORE_DLQ \
+  --attribute-names ApproximateNumberOfMessages --output text
+```
+
+### Force scale to zero (emergency)
+```bash
+aws ecs update-service --cluster $CLUSTER --service $PARSER_SERVICE --desired-count 0
+aws ecs update-service --cluster $CLUSTER --service $SCORER_SERVICE --desired-count 0
+```
+
+### Full reset
+```bash
+make cleanup   # scales to 0, empties buckets/tables/queues, resumes autoscaling
+make seed      # re-seed the JD
+```
+
+---
+
 ## Claims check — what the speaking notes say vs. what is built
 
 | Speaking-note claim | Reality in this repo | Suggested wording |
 |---|---|---|
-| Image sizes ~200 MB / ~50 MB | Both build on `python:3.11-slim`; Scorer is NOT 50 MB. Not measured here (no Docker on the dev box). | Run `docker images` and quote the real numbers; the point is *different dependency sets*. |
+| Image sizes ~200 MB / ~50 MB | Both build on `python:3.11-slim`; Parser is larger (PyPDF2+python-docx+lxml), Scorer is smaller (boto3 only). Images are pushed to ECR — run `docker images \| grep recruitflow` and quote the real sizes. | Quote `docker images` output live; the point is *different dependency sets*. |
 | Act 3: "Parser scaled to 2 tasks" with 50 resumes | Target is 50 msgs/task, and one task clears 50 PDFs in about a minute, so autoscaling stays at 1. | Say "50 = 1 task; 500 would want 10", or run `make load-test COUNT=500`, or temporarily `-var parser_scaling_target=10`. |
 | Act 5: "scaling response ~15 s" | Wake-from-zero = 60 s alarm period + Fargate start (~30–60 s). Expect 1.5–3 min. | Quote what `load_test.py` prints. |
 | Act 4: kill task, message returns after 300 s | `stop-task` sends SIGTERM; the Parser finishes its current resume before exiting, so the message usually completes instead of reappearing. The visibility-timeout path only matters on SIGKILL/crash. | "Two layers: graceful drain on SIGTERM, visibility timeout (300 s) if the task dies hard." |

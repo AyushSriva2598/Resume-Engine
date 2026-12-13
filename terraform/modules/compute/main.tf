@@ -104,7 +104,8 @@ resource "aws_iam_role_policy" "parser_task" {
         Action = [
           "sqs:ReceiveMessage",
           "sqs:DeleteMessage",
-          "sqs:GetQueueAttributes"
+          "sqs:GetQueueAttributes",
+          "sqs:ChangeMessageVisibility"
         ]
         Resource = [var.parse_queue_arn]
       },
@@ -119,6 +120,11 @@ resource "aws_iam_role_policy" "parser_task" {
         Effect = "Allow"
         Action = ["cloudwatch:PutMetricData"]
         Resource = ["*"]
+        Condition = {
+          StringEquals = {
+            "cloudwatch:namespace" = "RecruitFlow"
+          }
+        }
       }
     ]
   })
@@ -155,7 +161,8 @@ resource "aws_iam_role_policy" "scorer_task" {
         Action = [
           "sqs:ReceiveMessage",
           "sqs:DeleteMessage",
-          "sqs:GetQueueAttributes"
+          "sqs:GetQueueAttributes",
+          "sqs:ChangeMessageVisibility"
         ]
         Resource = [var.score_queue_arn]
       },
@@ -192,6 +199,11 @@ resource "aws_iam_role_policy" "scorer_task" {
         Effect = "Allow"
         Action = ["cloudwatch:PutMetricData"]
         Resource = ["*"]
+        Condition = {
+          StringEquals = {
+            "cloudwatch:namespace" = "RecruitFlow"
+          }
+        }
       }
     ]
   })
@@ -297,9 +309,10 @@ resource "aws_ecs_service" "parser" {
     assign_public_ip = true # Required for public subnets (demo). Production: private subnets + NAT.
   }
 
-  # Allow ECS to manage desired_count via autoscaling
+  # Allow ECS to manage desired_count via autoscaling; ignore task_definition
+  # so terraform apply does not revert a CI-deployed image.
   lifecycle {
-    ignore_changes = [desired_count]
+    ignore_changes = [desired_count, task_definition]
   }
 
   tags = {
@@ -328,7 +341,7 @@ resource "aws_ecs_service" "scorer" {
   }
 
   lifecycle {
-    ignore_changes = [desired_count]
+    ignore_changes = [desired_count, task_definition]
   }
 
   tags = {
@@ -448,7 +461,7 @@ resource "aws_appautoscaling_policy" "backlog_per_task" {
       metrics {
         id          = "backlog_per_task"
         label       = "Backlog per task"
-        expression  = "(visible + inflight) / MAX([FILL(running, 1), 1])"
+        expression  = "IF(FILL(running, 0) > 0, (visible + inflight) / running, visible + inflight)"
         return_data = true
       }
     }

@@ -7,7 +7,7 @@ data "aws_caller_identity" "current" {}
 # ---------- S3: Input bucket ----------
 resource "aws_s3_bucket" "input" {
   bucket        = "${var.project_prefix}-input-${data.aws_caller_identity.current.account_id}"
-  force_destroy = true # Allow terraform destroy to clean up demo data
+  force_destroy = var.force_destroy
 
   tags = {
     Name        = "${var.project_prefix}-input"
@@ -36,6 +36,11 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "input" {
     }
     bucket_key_enabled = true
   }
+}
+
+resource "aws_s3_bucket_versioning" "input" {
+  bucket = aws_s3_bucket.input.id
+  versioning_configuration { status = "Enabled" }
 }
 
 # Allow S3 to send messages to the parse queue
@@ -73,7 +78,7 @@ resource "aws_s3_bucket_notification" "input_to_parse" {
 # ---------- S3: Processed bucket ----------
 resource "aws_s3_bucket" "processed" {
   bucket        = "${var.project_prefix}-processed-${data.aws_caller_identity.current.account_id}"
-  force_destroy = true
+  force_destroy = var.force_destroy
 
   tags = {
     Name        = "${var.project_prefix}-processed"
@@ -103,6 +108,11 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "processed" {
   }
 }
 
+resource "aws_s3_bucket_versioning" "processed" {
+  bucket = aws_s3_bucket.processed.id
+  versioning_configuration { status = "Enabled" }
+}
+
 # ---------- DynamoDB: Job Descriptions ----------
 resource "aws_dynamodb_table" "job_descriptions" {
   name         = "${var.project_prefix}-job-descriptions"
@@ -130,6 +140,7 @@ resource "aws_dynamodb_table" "results" {
   name         = "${var.project_prefix}-results"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "resume_id"
+  range_key    = "jd_id"
 
   attribute {
     name = "resume_id"

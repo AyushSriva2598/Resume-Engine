@@ -23,9 +23,33 @@ variable "image_tag" {
 }
 
 variable "alert_email" {
-  description = "Optional e-mail address subscribed to the SNS alerts topic (DLQ alarms). Empty = no subscription."
+  description = "E-mail subscribed to the alerts SNS topic. REQUIRED for alarms to notify anyone - set in terraform.tfvars."
   type        = string
   default     = ""
+}
+
+variable "budget_limit" {
+  description = "Monthly AWS budget limit in USD"
+  type        = string
+  default     = "10"
+}
+
+variable "force_destroy" {
+  description = "Allow terraform destroy to delete non-empty S3 buckets. Set false for production."
+  type        = bool
+  default     = true
+}
+
+variable "github_org" {
+  description = "GitHub organization or username for OIDC CI/CD role"
+  type        = string
+  default     = "dev3108"
+}
+
+variable "github_repo" {
+  description = "GitHub repository name for OIDC CI/CD role"
+  type        = string
+  default     = "resume-engine"
 }
 
 # ---------- Parser (CPU-heavy) ----------

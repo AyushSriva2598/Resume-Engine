@@ -9,3 +9,15 @@ output "subnet_ids" {
 output "security_group_id" {
   value = aws_security_group.ecs_tasks.id
 }
+
+output "vpce_sg_id" {
+  value = aws_security_group.vpc_endpoints.id
+}
+
+output "s3_endpoint_id" {
+  value = aws_vpc_endpoint.s3.id
+}
+
+output "dynamodb_endpoint_id" {
+  value = aws_vpc_endpoint.dynamodb.id
+}

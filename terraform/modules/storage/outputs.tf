@@ -34,6 +34,14 @@ output "parser_ecr_url" {
   value = aws_ecr_repository.parser.repository_url
 }
 
+output "parser_ecr_arn" {
+  value = aws_ecr_repository.parser.arn
+}
+
 output "scorer_ecr_url" {
   value = aws_ecr_repository.scorer.repository_url
+}
+
+output "scorer_ecr_arn" {
+  value = aws_ecr_repository.scorer.arn
 }

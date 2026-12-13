@@ -43,7 +43,7 @@ variable "score_dlq_name" {
 }
 
 variable "alert_email" {
-  description = "Optional e-mail subscribed to the alerts topic (empty = none)"
+  description = "E-mail subscribed to the alerts SNS topic. REQUIRED for alarms to notify anyone — set in terraform.tfvars"
   type        = string
   default     = ""
 }

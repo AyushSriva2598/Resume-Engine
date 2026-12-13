@@ -1,0 +1,173 @@
+name: Reusable Service Deploy
+
+on:
+  workflow_call:
+    inputs:
+      service_name:
+        required: true
+        type: string
+      service_dir:
+        required: true
+        type: string
+      ecr_repo:
+        required: true
+        type: string
+      ecs_service:
+        required: true
+        type: string
+      aws_region:
+        required: false
+        type: string
+        default: us-east-1
+
+env:
+  AWS_REGION: ${{ inputs.aws_region }}
+  ECS_CLUSTER: recruitflow
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install flake8
+      - run: flake8 ${{ inputs.service_dir }}/ --max-line-length 120 --exclude __pycache__
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -r ${{ inputs.service_dir }}/requirements.txt
+          pip install pytest pytest-cov
+      - run: pytest ${{ inputs.service_dir }}/tests/ -v --cov=${{ inputs.service_dir }}
+
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image for scanning
+        run: docker build -t ${{ inputs.service_name }}-scan:${{ github.sha }} ${{ inputs.service_dir }}/
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ inputs.service_name }}-scan:${{ github.sha }}
+          format: table
+          exit-code: 1
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+
+  build-and-push:
+    name: Build & Push to ECR
+    runs-on: ubuntu-latest
+    needs: [security-scan]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push image
+        id: build
+        env:
+          ECR_REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t $ECR_REGISTRY/${{ inputs.ecr_repo }}:$IMAGE_TAG ${{ inputs.service_dir }}/
+          docker push $ECR_REGISTRY/${{ inputs.ecr_repo }}:$IMAGE_TAG
+          echo "image=$ECR_REGISTRY/${{ inputs.ecr_repo }}:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+  deploy:
+    name: Rolling Deploy to ECS
+    runs-on: ubuntu-latest
+    needs: [build-and-push]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Capture current task definition for rollback
+        id: pre-deploy
+        run: |
+          TASK_DEF_ARN=$(aws ecs describe-services --cluster $ECS_CLUSTER \
+            --services ${{ inputs.ecs_service }} \
+            --query 'services[0].taskDefinition' --output text)
+          echo "task_def_arn=$TASK_DEF_ARN" >> $GITHUB_OUTPUT
+          echo "Recorded pre-deploy task definition: $TASK_DEF_ARN"
+
+      - name: Download current task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition recruitflow-${{ inputs.service_name }} \
+            --query taskDefinition \
+            > task-def.json
+
+      - name: Update image in task definition
+        id: update-task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-name: ${{ inputs.service_name }}
+          image: ${{ needs.build-and-push.outputs.image }}
+
+      - name: Deploy to ECS (rolling update)
+        id: ecs-deploy
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.update-task-def.outputs.task-definition }}
+          service: ${{ inputs.ecs_service }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Smoke test — verify running tasks
+        if: success()
+        run: |
+          RUNNING=$(aws ecs describe-services --cluster $ECS_CLUSTER \
+            --services ${{ inputs.ecs_service }} \
+            --query 'services[0].runningCount' --output text)
+          DESIRED=$(aws ecs describe-services --cluster $ECS_CLUSTER \
+            --services ${{ inputs.ecs_service }} \
+            --query 'services[0].desiredCount' --output text)
+          echo "Running: $RUNNING / Desired: $DESIRED"
+          if [ "$RUNNING" -lt "$DESIRED" ]; then
+            echo "::error::Smoke test failed — running ($RUNNING) < desired ($DESIRED)"
+            exit 1
+          fi
+
+      - name: Rollback on failure
+        if: failure() && steps.pre-deploy.outputs.task_def_arn != ''
+        run: |
+          echo "::warning::Deployment failed — rolling back to ${{ steps.pre-deploy.outputs.task_def_arn }}"
+          aws ecs update-service --cluster $ECS_CLUSTER \
+            --service ${{ inputs.ecs_service }} \
+            --task-definition ${{ steps.pre-deploy.outputs.task_def_arn }} \
+            --force-new-deployment
+          aws ecs wait services-stable --cluster $ECS_CLUSTER \
+            --services ${{ inputs.ecs_service }}
+          echo "Rollback complete"

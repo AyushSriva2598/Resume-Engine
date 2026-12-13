@@ -49,8 +49,8 @@ custom `RecruitFlow/ProcessingDuration{Service}` p50/p95, 8-panel dashboard, ala
 ## Terraform (`terraform/`)
 `network` (VPC, 2 public subnets/AZs, egress-only SG) · `storage` (S3 SSE-KMS, DynamoDB, ECR) · `queue` (SSE-SQS) ·
 `compute` (cluster, task defs, IAM, services, autoscaling) · `monitoring`. Remote state: S3 + DynamoDB lock via
-`make bootstrap` / `make init`. **Not validated with `terraform plan` on the dev machine (no terraform/AWS access there)** — run
-`make init && make plan` first and fix anything it reports.
+`make bootstrap` / `make init`. Validated and applied — 55 resources deployed to `us-east-1` (account 456197018722).
+State stored in `recruitflow-tf-state-<account-id>` with DynamoDB locking (`recruitflow-tf-lock`).
 
 ## CI/CD (`.github/workflows/`)
 Per service, path-filtered: flake8 → pytest → Trivy (pinned action, HIGH/CRITICAL, unfixed ignored) → build + push to ECR
@@ -65,8 +65,9 @@ DynamoDB + SQS encrypted at rest · containers run non-root · Trivy in CI · EC
 Architecture 8 · AWS integration 12 · IaC 10 · CI/CD 10 · Security 8 · Monitoring 7 · Cost 3 · Documentation 5 · Demo/viva 7.
 Teacher's 5 pointers: HA crash tests (Act 4) · load-test numbers (Act 5) · cost + alternatives (Act 6) · scalability factors (Act 3) · microservices/containers (Act 1).
 
-## Open items
-- [ ] `terraform plan/apply` + push images + run `make load-test` once for real numbers (nothing here has touched AWS).
-- [ ] Build images and record actual sizes (script quotes ~200 MB / ~50 MB; unverified).
-- [ ] Decide wording for claims that don't match the build — see DEMO.md "Claims check".
+## Deployment status
+- [x] `terraform plan/apply` — 55 resources deployed; images pushed to ECR (`v1`); services verified running on Fargate.
+- [x] JD seeded (`jd_id=default`); pipeline tested end-to-end (S3 upload → parse → score → DynamoDB results).
+- [x] Autoscaling verified: wake-from-zero alarm triggers on first message; drain-to-zero scales back after 3 min idle.
+- [ ] Record `docker images` sizes during demo — quote real numbers, not estimates.
 - [ ] Optional hardening: private subnets + VPC endpoints; Phase 2 candidate gap report; Phase 3 SNS recruiter alerts.

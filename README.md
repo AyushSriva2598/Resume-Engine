@@ -3,9 +3,56 @@
 Event-driven, microservices-based resume processing pipeline on AWS. Upload resumes to S3; a **Parser** extracts
 structured data and a **Scorer** ranks candidates against a job description stored in DynamoDB.
 
-```
-S3 upload ──► SQS-Parse ──► Parser (ECS Fargate) ──► S3 processed + SQS-Score ──► Scorer (ECS Fargate) ──► DynamoDB
-               └─► DLQ                                                              └─► DLQ
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Input
+        S3In["S3 Input Bucket<br/>(Resume Upload)"]
+    end
+
+    subgraph Parsing
+        PQ["SQS Parse Queue"]
+        PDLQ["Parse DLQ"]
+        Parser["Parser Service<br/>(ECS Fargate)<br/>0.5 vCPU / 1 GB"]
+    end
+
+    subgraph Scoring
+        S3P["S3 Processed Bucket<br/>(parsed JSON)"]
+        SQ["SQS Score Queue"]
+        SDLQ["Score DLQ"]
+        Scorer["Scorer Service<br/>(ECS Fargate)<br/>0.25 vCPU / 0.5 GB"]
+    end
+
+    subgraph Storage
+        DDB["DynamoDB Results<br/>(GSI: jd-score-index)"]
+        JD["DynamoDB Job Descriptions"]
+    end
+
+    subgraph Observability
+        CW["CloudWatch<br/>Dashboard + Alarms"]
+        SNS["SNS Alerts"]
+    end
+
+    subgraph Autoscaling
+        AS["Application Auto Scaling<br/>wake-from-zero / drain-to-zero<br/>backlog-per-task metric math"]
+    end
+
+    S3In -- "S3 Event Notification" --> PQ
+    PQ --> Parser
+    PQ -. "maxReceiveCount 3" .-> PDLQ
+    Parser --> S3P
+    Parser --> SQ
+    SQ --> Scorer
+    SQ -. "maxReceiveCount 3" .-> SDLQ
+    Scorer --> DDB
+    Scorer -. "reads JD (cached 30s)" .-> JD
+
+    CW -. "DLQ alarms" .-> SNS
+    AS -. "scales" .-> Parser
+    AS -. "scales" .-> Scorer
+    PQ -. "metrics" .-> AS
+    SQ -. "metrics" .-> AS
 ```
 
 | Service | Job | Size | Scales on |

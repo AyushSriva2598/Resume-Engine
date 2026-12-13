@@ -1,4 +1,6 @@
-FROM python:3.11-slim
+# BASE_IMAGE lets remote builds use the AWS public mirror (no Docker Hub rate limits)
+ARG BASE_IMAGE=python:3.11-slim
+FROM ${BASE_IMAGE}
 
 WORKDIR /app
 

@@ -57,6 +57,148 @@ resource "aws_cloudwatch_metric_alarm" "score_dlq" {
   alarm_actions = [aws_sns_topic.alerts.arn]
 }
 
+# ---------- SQS Oldest Message Age — stuck messages indicate processing problems ----------
+resource "aws_cloudwatch_metric_alarm" "parse_queue_age" {
+  alarm_name          = "${var.project_prefix}-parse-queue-age"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "ApproximateAgeOfOldestMessage"
+  namespace           = "AWS/SQS"
+  period              = 60
+  statistic           = "Maximum"
+  threshold           = 300
+  alarm_description   = "Parse queue oldest message > 5 min — processing may be stuck"
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    QueueName = var.parse_queue_name
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "score_queue_age" {
+  alarm_name          = "${var.project_prefix}-score-queue-age"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "ApproximateAgeOfOldestMessage"
+  namespace           = "AWS/SQS"
+  period              = 60
+  statistic           = "Maximum"
+  threshold           = 300
+  alarm_description   = "Score queue oldest message > 5 min — processing may be stuck"
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    QueueName = var.score_queue_name
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+# ---------- ECS CPU / Memory alarms ----------
+locals {
+  ecs_services = {
+    parser = var.parser_service_name
+    scorer = var.scorer_service_name
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "cpu_high" {
+  for_each = local.ecs_services
+
+  alarm_name          = "${var.project_prefix}-${each.key}-cpu-high"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "CPUUtilization"
+  namespace           = "AWS/ECS"
+  period              = 60
+  statistic           = "Average"
+  threshold           = 80
+  alarm_description   = "${title(each.key)} CPU > 80% for 2 min"
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    ClusterName = var.cluster_name
+    ServiceName = each.value
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "memory_high" {
+  for_each = local.ecs_services
+
+  alarm_name          = "${var.project_prefix}-${each.key}-memory-high"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "MemoryUtilization"
+  namespace           = "AWS/ECS"
+  period              = 60
+  statistic           = "Average"
+  threshold           = 80
+  alarm_description   = "${title(each.key)} memory > 80% for 2 min"
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    ClusterName = var.cluster_name
+    ServiceName = each.value
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+# ---------- ECS Crash-loop detection — desired > 0 but nothing running ----------
+resource "aws_cloudwatch_metric_alarm" "crash_loop" {
+  for_each = local.ecs_services
+
+  alarm_name          = "${var.project_prefix}-${each.key}-crash-loop"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 5
+  threshold           = 1
+  alarm_description   = "${title(each.key)} desired > 0 but no running tasks for 5 min — possible crash loop"
+  treat_missing_data  = "notBreaching"
+
+  metric_query {
+    id          = "desired"
+    return_data = false
+    metric {
+      metric_name = "DesiredTaskCount"
+      namespace   = "ECS/ContainerInsights"
+      period      = 60
+      stat        = "Average"
+      dimensions = {
+        ClusterName = var.cluster_name
+        ServiceName = each.value
+      }
+    }
+  }
+
+  metric_query {
+    id          = "running"
+    return_data = false
+    metric {
+      metric_name = "RunningTaskCount"
+      namespace   = "ECS/ContainerInsights"
+      period      = 60
+      stat        = "Average"
+      dimensions = {
+        ClusterName = var.cluster_name
+        ServiceName = each.value
+      }
+    }
+  }
+
+  metric_query {
+    id          = "crash"
+    expression  = "IF(FILL(desired, 0) > 0 AND FILL(running, 0) < 1, 1, 0)"
+    label       = "CrashLoop"
+    return_data = true
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
 # ---------- CloudWatch Dashboard ----------
 resource "aws_cloudwatch_dashboard" "main" {
   dashboard_name = "${var.project_prefix}-dashboard"
@@ -215,14 +357,37 @@ resource "aws_cloudwatch_dashboard" "main" {
           region  = var.aws_region
           period  = 60
           metrics = [
-            [{ expression = "(pv + pi) / MAX([FILL(pr, 1), 1])", label = "Parser backlog/task (target 50)", id = "pbt" }],
-            [{ expression = "(sv + si) / MAX([FILL(sr, 1), 1])", label = "Scorer backlog/task (target 200)", id = "sbt" }],
+            [{ expression = "IF(FILL(pr, 0) > 0, (pv + pi) / pr, pv + pi)", label = "Parser backlog/task (target 50)", id = "pbt" }],
+            [{ expression = "IF(FILL(sr, 0) > 0, (sv + si) / sr, sv + si)", label = "Scorer backlog/task (target 200)", id = "sbt" }],
             ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.parse_queue_name, { id = "pv", visible = false }],
             ["AWS/SQS", "ApproximateNumberOfMessagesNotVisible", "QueueName", var.parse_queue_name, { id = "pi", visible = false }],
             ["ECS/ContainerInsights", "RunningTaskCount", "ClusterName", var.cluster_name, "ServiceName", var.parser_service_name, { id = "pr", visible = false }],
             ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.score_queue_name, { id = "sv", visible = false }],
             ["AWS/SQS", "ApproximateNumberOfMessagesNotVisible", "QueueName", var.score_queue_name, { id = "si", visible = false }],
             ["ECS/ContainerInsights", "RunningTaskCount", "ClusterName", var.cluster_name, "ServiceName", var.scorer_service_name, { id = "sr", visible = false }]
+          ]
+        }
+      },
+      # Row 5: Alarm status overview
+      {
+        type   = "alarm"
+        x      = 0
+        y      = 24
+        width  = 24
+        height = 3
+        properties = {
+          title  = "Alarm Status"
+          alarms = [
+            aws_cloudwatch_metric_alarm.parse_dlq.arn,
+            aws_cloudwatch_metric_alarm.score_dlq.arn,
+            aws_cloudwatch_metric_alarm.parse_queue_age.arn,
+            aws_cloudwatch_metric_alarm.score_queue_age.arn,
+            aws_cloudwatch_metric_alarm.cpu_high["parser"].arn,
+            aws_cloudwatch_metric_alarm.cpu_high["scorer"].arn,
+            aws_cloudwatch_metric_alarm.memory_high["parser"].arn,
+            aws_cloudwatch_metric_alarm.memory_high["scorer"].arn,
+            aws_cloudwatch_metric_alarm.crash_loop["parser"].arn,
+            aws_cloudwatch_metric_alarm.crash_loop["scorer"].arn
           ]
         }
       }

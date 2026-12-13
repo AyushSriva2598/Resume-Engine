@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from urllib.parse import unquote_plus
 
 import boto3
+from botocore.exceptions import ClientError
 
 from lib.extractors import parse_resume
 from lib.utils import generate_resume_id, get_skill_list
@@ -26,21 +27,31 @@ PARSE_QUEUE_URL = os.environ["PARSE_QUEUE_URL"]
 SCORE_QUEUE_URL = os.environ["SCORE_QUEUE_URL"]
 PROCESSED_BUCKET = os.environ["PROCESSED_BUCKET"]
 AWS_REGION = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
-# Seconds before a failed message becomes visible again. Short on purpose so a
-# poison message reaches the DLQ (maxReceiveCount=3) in about a minute instead
-# of waiting out the full queue visibility timeout for each attempt.
 RETRY_DELAY_SECONDS = int(os.environ.get("RETRY_DELAY_SECONDS", "20"))
 METRIC_NAMESPACE = "RecruitFlow"
 
 # ---------------------------------------------------------------------------
-# Logging
+# Structured JSON logging (CloudWatch Logs Insights friendly)
 # ---------------------------------------------------------------------------
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%Y-%m-%dT%H:%M:%S",
-    stream=sys.stdout,
-)
+
+
+class _JSONFormatter(logging.Formatter):
+    def format(self, record):
+        entry = {
+            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
+            "level": record.levelname,
+            "service": "parser",
+            "message": record.getMessage(),
+        }
+        if record.exc_info and record.exc_info[0] is not None:
+            entry["exception"] = self.formatException(record.exc_info)
+        return json.dumps(entry, default=str)
+
+
+_handler = logging.StreamHandler(sys.stdout)
+_handler.setFormatter(_JSONFormatter())
+logging.root.handlers = [_handler]
+logging.root.setLevel(logging.INFO)
 log = logging.getLogger("parser")
 
 # ---------------------------------------------------------------------------
@@ -99,76 +110,91 @@ def _emit_metric(duration_ms: float) -> None:
         log.warning("CloudWatch metric emit failed: %s", exc)
 
 
-def _process_message(body: dict) -> None:
-    """Download a resume from S3, parse it, write results, enqueue for scoring."""
-    # The S3 event notification wraps records in a list
-    # S3 sends an "s3:TestEvent" when the notification is first configured —
-    # it has no Records and nothing to parse, so acknowledge it and move on.
-    if body.get("Event") == "s3:TestEvent":
-        log.info("Ignoring s3:TestEvent")
+def _already_processed(resume_id: str) -> bool:
+    """Idempotency check — skip if the parsed output already exists in S3."""
+    try:
+        s3.head_object(Bucket=PROCESSED_BUCKET, Key=f"parsed/{resume_id}.json")
+        return True
+    except ClientError:
+        return False
+
+
+def _process_record(record: dict) -> None:
+    """Process a single S3 event record: download, parse, store, enqueue."""
+    if "s3" in record:
+        bucket = record["s3"]["bucket"]["name"]
+        key = unquote_plus(record["s3"]["object"]["key"])
+    else:
+        bucket = record.get("bucket")
+        key = record["key"]
+
+    resume_id = generate_resume_id(key)
+
+    if _already_processed(resume_id):
+        log.info("Skipping already-processed resume_id=%s", resume_id)
         return
 
-    records = body.get("Records", [body])
-    for record in records:
-        # Support both raw S3 event format and simple {bucket, key} format
-        if "s3" in record:
-            bucket = record["s3"]["bucket"]["name"]
-            # S3 URL-encodes keys in event notifications ("my+resume.pdf")
-            key = unquote_plus(record["s3"]["object"]["key"])
-        else:
-            bucket = record.get("bucket")
-            key = record["key"]
+    log.info("Processing resume_id=%s key=%s", resume_id, key)
+    start = time.monotonic()
 
-        resume_id = generate_resume_id(key)
-        log.info("Processing resume_id=%s key=%s", resume_id, key)
+    suffix = os.path.splitext(key)[1] or ".pdf"
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp_path = tmp.name
+        s3.download_file(bucket, key, tmp_path)
 
-        start = time.monotonic()
+    try:
+        parsed = parse_resume(tmp_path, SKILL_LIST)
+        parsed["resume_id"] = resume_id
+        parsed["source_key"] = key
+        parsed["parsed_at"] = datetime.now(timezone.utc).isoformat()
 
-        # 1. Download to a temp file (Fargate has writable /tmp)
-        suffix = os.path.splitext(key)[1] or ".pdf"
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp_path = tmp.name
-            s3.download_file(bucket, key, tmp_path)
+        output_key = f"parsed/{resume_id}.json"
+        s3.put_object(
+            Bucket=PROCESSED_BUCKET,
+            Key=output_key,
+            Body=json.dumps(parsed, indent=2).encode("utf-8"),
+            ContentType="application/json",
+        )
+        log.info("Wrote parsed output to s3://%s/%s", PROCESSED_BUCKET, output_key)
 
-        try:
-            # 2. Parse
-            parsed = parse_resume(tmp_path, SKILL_LIST)
-            parsed["resume_id"] = resume_id
-            parsed["source_key"] = key
-            parsed["parsed_at"] = datetime.now(timezone.utc).isoformat()
-
-            parsed_json = json.dumps(parsed, indent=2)
-
-            # 3. Write parsed JSON to S3 output bucket
-            output_key = f"parsed/{resume_id}.json"
-            s3.put_object(
-                Bucket=PROCESSED_BUCKET,
-                Key=output_key,
-                Body=parsed_json.encode("utf-8"),
-                ContentType="application/json",
-            )
-            log.info("Wrote parsed output to s3://%s/%s", PROCESSED_BUCKET, output_key)
-
-            # 4. Enqueue to SQS-Score
-            score_message = {
+        sqs.send_message(
+            QueueUrl=SCORE_QUEUE_URL,
+            MessageBody=json.dumps({
                 "resume_id": resume_id,
                 "parsed_key": output_key,
                 "bucket": PROCESSED_BUCKET,
-            }
-            sqs.send_message(
-                QueueUrl=SCORE_QUEUE_URL,
-                MessageBody=json.dumps(score_message),
-            )
-            log.info("Enqueued resume_id=%s to SQS-Score", resume_id)
+            }),
+        )
+        log.info("Enqueued resume_id=%s to SQS-Score", resume_id)
+    finally:
+        os.unlink(tmp_path)
 
-        finally:
-            # Clean up temp file regardless of success/failure
-            os.unlink(tmp_path)
+    duration_ms = (time.monotonic() - start) * 1000
+    _emit_metric(duration_ms)
+    log.info("Parsed resume_id=%s in %.0fms", resume_id, duration_ms)
 
-        # 5. Emit parse duration metric
-        duration_ms = (time.monotonic() - start) * 1000
-        _emit_metric(duration_ms)
-        log.info("Parsed resume_id=%s in %.0fms", resume_id, duration_ms)
+
+def _process_message(body: dict) -> int:
+    """Process all S3 event records in one SQS message.
+
+    Returns the number of records that succeeded. Each record is handled
+    independently so one failure does not block the others.
+    """
+    if body.get("Event") == "s3:TestEvent":
+        log.info("Ignoring s3:TestEvent")
+        return 1  # treat as success so the message is deleted
+
+    records = body.get("Records", [body])
+    succeeded = 0
+    for record in records:
+        try:
+            _process_record(record)
+            succeeded += 1
+        except Exception:
+            log.exception("Failed to process record key=%s",
+                          record.get("s3", {}).get("object", {}).get("key",
+                          record.get("key", "?")))
+    return succeeded
 
 
 def _retry_soon(receipt_handle: str) -> None:
@@ -210,19 +236,20 @@ def main() -> None:
             receipt = msg["ReceiptHandle"]
             try:
                 body = json.loads(msg["Body"])
-                _process_message(body)
+                succeeded = _process_message(body)
+                total = len(body.get("Records", [body]))
 
-                # Delete ONLY after successful processing + downstream writes
-                sqs.delete_message(
-                    QueueUrl=PARSE_QUEUE_URL,
-                    ReceiptHandle=receipt,
-                )
-                log.info("Deleted processed message from SQS-Parse")
+                if succeeded > 0:
+                    sqs.delete_message(
+                        QueueUrl=PARSE_QUEUE_URL,
+                        ReceiptHandle=receipt,
+                    )
+                    log.info("Deleted message (%d/%d records ok)", succeeded, total)
+                else:
+                    log.error("All %d records failed — leaving for retry/DLQ", total)
+                    _retry_soon(receipt)
 
             except Exception as exc:
-                # Don't delete — SQS redelivers it and, after maxReceiveCount
-                # failures, moves it to the DLQ. Shorten the wait so retries
-                # (and the DLQ landing) happen quickly.
                 log.error("Failed to process message: %s", exc, exc_info=True)
                 _retry_soon(receipt)
 

@@ -13,7 +13,6 @@ venv/
 *.tfstate
 *.tfstate.backup
 *.tfplan
-.terraform.lock.hcl
 
 # IDE
 .idea/
