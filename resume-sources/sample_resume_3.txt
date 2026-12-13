@@ -1,0 +1,17 @@
+Neha Patel
+neha.patel@outlook.com
+9123456780
+
+Summary
+Junior developer with internship experience in web development.
+
+Skills
+HTML, CSS, JavaScript, React, Git, SQL
+
+Education
+B.Tech in Computer Science, BITS Pilani, 2024
+
+Experience
+Intern — WebStart Technologies, Jun 2023–Dec 2023
+- Built responsive web pages using React
+- Wrote SQL queries for reporting dashboards

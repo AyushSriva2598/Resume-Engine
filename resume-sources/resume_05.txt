@@ -1,0 +1,32 @@
+Deepika Reddy
+deepika.reddy@protonmail.com | +91-7654321098
+
+Summary
+Staff Engineer with 8 years of experience in full-stack cloud development, infrastructure automation, and distributed systems.
+
+Skills
+Python, AWS, Docker, SQL, Git, Linux, REST API, CI/CD, Kubernetes, Terraform, Redis, GraphQL, TypeScript, React, Kafka, Elasticsearch
+
+Experience
+Staff Engineer — MegaScale Technologies
+Jan 2020 – Present
+Led platform team managing Kubernetes clusters serving 50M requests/day.
+Designed event-driven architectures using Kafka and Elasticsearch.
+Built real-time GraphQL APIs with TypeScript and React front-ends.
+Implemented Redis caching layer reducing API latency by 60%.
+
+Senior Engineer — CloudNative Inc
+Mar 2017 – Dec 2019
+Built CI/CD pipelines with GitHub Actions and Terraform.
+Containerized 20+ microservices using Docker on AWS ECS.
+Managed PostgreSQL and DynamoDB databases at scale.
+
+Software Engineer — StartupXYZ
+Jul 2015 – Feb 2017
+Developed REST APIs in Python/Flask on Linux servers.
+Set up monitoring and alerting using CloudWatch.
+
+Education
+B.Tech in Computer Science — IIT Bombay, 2015
+AWS DevOps Professional — 2021
+Certified Kubernetes Administrator — 2022

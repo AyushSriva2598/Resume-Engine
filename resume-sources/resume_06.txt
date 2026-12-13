@@ -1,0 +1,23 @@
+Vikram Singh
+vikram.singh@gmail.com | 9112233445
+
+Summary
+DevOps engineer with 3 years experience in container orchestration and infrastructure automation.
+
+Skills
+Kubernetes, Terraform, Redis, GraphQL, Ansible, Helm, Prometheus, Grafana
+
+Experience
+DevOps Engineer — InfraOps Ltd
+May 2021 – Present
+Managed Kubernetes clusters on GCP with Helm charts.
+Built infrastructure using Terraform and Ansible.
+Implemented Redis-based caching for microservices.
+
+Junior DevOps — CloudFirst
+Jan 2020 – Apr 2021
+Set up monitoring with Prometheus and Grafana.
+Wrote GraphQL resolvers for internal tooling APIs.
+
+Education
+B.Tech in Information Technology — NIT Trichy, 2019

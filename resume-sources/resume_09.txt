@@ -1,0 +1,41 @@
+Meera Krishnamurthy
+meera.k@techmail.com | +91-9090909090
+
+Summary
+Principal Engineer with 12 years of experience across cloud architecture, distributed systems, data engineering, and team leadership. Proven track record of building systems handling millions of transactions per day.
+
+Skills
+Python, AWS, Docker, SQL, Git, Linux, REST API, CI/CD, Kubernetes, Terraform, Redis, GraphQL, TypeScript, React, Kafka, Elasticsearch, Java, Spring Boot, PostgreSQL, MongoDB, DynamoDB, CloudFormation, Ansible, Jenkins, Prometheus, Grafana, Go, gRPC, Microservices, Event-Driven Architecture, System Design
+
+Experience
+Principal Engineer — GlobalScale Technologies
+Jan 2022 – Present
+Architected company-wide platform serving 100+ microservices on Kubernetes.
+Led migration from monolith to event-driven microservices reducing latency by 70%.
+Designed real-time data pipeline using Kafka and Elasticsearch processing 5TB/day.
+Mentored 15 engineers across 3 teams on cloud-native best practices.
+
+Senior Staff Engineer — DataPlatform Inc
+Mar 2018 – Dec 2021
+Built GraphQL federation layer unifying 20+ backend services.
+Implemented Redis cluster handling 1M operations/second.
+Designed CI/CD infrastructure with Terraform and GitHub Actions.
+Led SOC2 compliance initiative for cloud infrastructure.
+
+Staff Engineer — CloudServe
+Jun 2014 – Feb 2018
+Developed REST APIs in Python and Go serving financial data.
+Built Docker-based deployment pipeline on AWS ECS.
+Designed PostgreSQL schema handling 2B+ rows.
+
+Software Engineer — WebApps Ltd
+Aug 2011 – May 2014
+Full-stack development with Python/Django and React.
+Managed Linux servers and SQL databases.
+
+Education
+M.Tech in Computer Science — IISc Bangalore, 2011
+B.Tech in Information Technology — NIT Warangal, 2009
+AWS Solutions Architect Professional — 2020
+Certified Kubernetes Administrator — 2021
+Google Cloud Professional Architect — 2022

@@ -1,0 +1,18 @@
+Amit Kumar
+amit.kumar@gmail.com
++91-8765432109
+
+Objective
+Seeking a DevOps engineering role to leverage cloud and automation skills.
+
+Skills
+AWS, Docker, Linux, Git, Bash, Jenkins, Python, Ansible, CloudFormation, S3, EC2, IAM, CloudWatch, SQL
+
+Education
+B.E. in Information Technology, Anna University, 2020
+
+Experience
+DevOps Engineer — CloudOps Solutions, 2020–Present
+- Managed AWS infrastructure for 50+ microservices
+- Automated deployments using Jenkins and Ansible
+- Monitored systems using CloudWatch and Prometheus

@@ -1,0 +1,24 @@
+Ananya Gupta
+ananya.gupta@gmail.com | +91-9988776655
+
+Summary
+Full-stack developer proficient in Python and cloud technologies. Experienced with Python scripting, Python automation, and Python-based microservices.
+
+Skills
+Python, Python, AWS, AWS, Docker, Docker, Git, SQL, Linux, REST API, Python
+
+Experience
+Full Stack Developer — TechVista
+Sep 2020 – Present
+Built Python microservices deployed with Docker on AWS.
+Created Python automation scripts for data processing.
+Used Python and Docker for containerized REST API services.
+Managed Git repositories and Linux servers.
+
+Developer — CodeHub
+Jun 2019 – Aug 2020
+Developed SQL queries and Python scripts.
+Deployed Docker containers on AWS EC2.
+
+Education
+B.Tech in Computer Science — IIIT Hyderabad, 2019

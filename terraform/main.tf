@@ -1,0 +1,94 @@
+# ──────────────────────────────────────────────────────────────
+# Root module — wires network, queue, storage, compute, monitoring
+# ──────────────────────────────────────────────────────────────
+
+# ---------- Network ----------
+module "network" {
+  source = "./modules/network"
+
+  project_prefix = var.project_prefix
+  environment    = var.environment
+}
+
+# ---------- Queues ----------
+module "queue" {
+  source = "./modules/queue"
+
+  project_prefix = var.project_prefix
+  environment    = var.environment
+}
+
+# ---------- Storage ----------
+# S3 bucket + notification + SQS policy (all in one module to avoid circular deps)
+module "storage" {
+  source = "./modules/storage"
+
+  project_prefix  = var.project_prefix
+  environment     = var.environment
+  parse_queue_arn = module.queue.parse_queue_arn
+  parse_queue_url = module.queue.parse_queue_url
+}
+
+# ---------- Compute ----------
+module "compute" {
+  source = "./modules/compute"
+
+  project_prefix = var.project_prefix
+  environment    = var.environment
+  aws_region     = var.aws_region
+
+  # Network
+  subnet_ids        = module.network.subnet_ids
+  security_group_id = module.network.security_group_id
+
+  # Storage
+  input_bucket_arn      = module.storage.input_bucket_arn
+  processed_bucket_name = module.storage.processed_bucket_name
+  processed_bucket_arn  = module.storage.processed_bucket_arn
+  jd_table_name         = module.storage.jd_table_name
+  jd_table_arn          = module.storage.jd_table_arn
+  results_table_name    = module.storage.results_table_name
+  results_table_arn     = module.storage.results_table_arn
+
+  # ECR
+  parser_ecr_url = module.storage.parser_ecr_url
+  scorer_ecr_url = module.storage.scorer_ecr_url
+
+  # Queues
+  parse_queue_url  = module.queue.parse_queue_url
+  parse_queue_arn  = module.queue.parse_queue_arn
+  parse_queue_name = module.queue.parse_queue_name
+  score_queue_url  = module.queue.score_queue_url
+  score_queue_arn  = module.queue.score_queue_arn
+  score_queue_name = module.queue.score_queue_name
+
+  # Sizing (from root variables or defaults)
+  parser_cpu             = var.parser_cpu
+  parser_memory          = var.parser_memory
+  parser_min_tasks       = var.parser_min_tasks
+  parser_max_tasks       = var.parser_max_tasks
+  parser_scaling_target  = var.parser_scaling_target
+  scorer_cpu             = var.scorer_cpu
+  scorer_memory          = var.scorer_memory
+  scorer_min_tasks       = var.scorer_min_tasks
+  scorer_max_tasks       = var.scorer_max_tasks
+  scorer_scaling_target  = var.scorer_scaling_target
+  image_tag              = var.image_tag
+}
+
+# ---------- Monitoring ----------
+module "monitoring" {
+  source = "./modules/monitoring"
+
+  project_prefix      = var.project_prefix
+  environment         = var.environment
+  aws_region          = var.aws_region
+  cluster_name        = module.compute.cluster_name
+  parser_service_name = module.compute.parser_service_name
+  scorer_service_name = module.compute.scorer_service_name
+  parse_queue_name    = module.queue.parse_queue_name
+  score_queue_name    = module.queue.score_queue_name
+  parse_dlq_name      = module.queue.parse_dlq_name
+  score_dlq_name      = module.queue.score_dlq_name
+  alert_email         = var.alert_email
+}

@@ -1,0 +1,21 @@
+Amit Patel
+amit.patel@yahoo.com | (022) 2345-6789
+
+Summary
+Software developer with 3 years of experience in web application development.
+
+Skills
+Python, Git, Linux, SQL, HTML, CSS, JavaScript, Django
+
+Experience
+Web Developer — TechStart Solutions
+Jan 2021 – Present
+Built and maintained Django web applications.
+Wrote SQL queries for reporting and analytics dashboards.
+
+Intern — CodeLab
+Jun 2020 – Dec 2020
+Assisted in front-end development using HTML/CSS/JavaScript.
+
+Education
+B.Tech in Computer Science — BITS Pilani, 2020

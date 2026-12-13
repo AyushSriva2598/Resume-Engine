@@ -1,0 +1,8 @@
+# Copy this file to terraform.tfvars and fill in your values
+# DO NOT commit terraform.tfvars — it is in .gitignore
+
+project_prefix = "recruitflow"
+aws_region     = "us-east-1"
+environment    = "dev"
+image_tag      = "v1"       # tag you pushed with `make push`
+# alert_email  = "you@example.com"   # optional: subscribe to DLQ alarms

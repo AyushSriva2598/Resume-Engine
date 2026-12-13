@@ -1,0 +1,27 @@
+Sneha Joshi
+sneha.joshi2024@gmail.com | 7788990011
+
+Summary
+Recent B.Tech graduate eager to begin a career in software development. Strong academic background with hands-on project experience.
+
+Skills
+Python, Git, HTML, CSS, JavaScript
+
+Experience
+Intern — TechStartup Pvt Ltd
+Jun 2024 – Aug 2024
+Assisted senior developers with Python scripting tasks.
+Wrote unit tests for existing Flask APIs.
+Learned Git workflow and code review practices.
+
+Education
+B.Tech in Information Technology — VIT Vellore, 2024
+CGPA: 8.9/10
+Relevant Coursework: Data Structures, Algorithms, Database Systems, Cloud Computing, Software Engineering
+
+Projects
+Library Management System — Python, SQLite, Flask
+Built a full-stack web app for college library as final year project.
+
+Weather Dashboard — HTML, CSS, JavaScript
+Created a weather dashboard consuming public REST APIs.

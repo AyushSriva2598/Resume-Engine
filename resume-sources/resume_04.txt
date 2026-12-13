@@ -1,0 +1,23 @@
+Suresh Kumar
+suresh.k@hotmail.com | +91-8765432109
+
+Summary
+Java developer with 5 years of enterprise application experience.
+
+Skills
+Java, Spring Boot, Oracle, Hibernate, Maven, Jenkins, SOAP, Tomcat
+
+Experience
+Senior Java Developer — Enterprise Corp
+Apr 2019 – Present
+Built enterprise applications using Spring Boot and Oracle DB.
+Configured Jenkins pipelines for build automation.
+Managed Tomcat application servers in production.
+
+Java Developer — InfoTech Ltd
+Jun 2017 – Mar 2019
+Developed SOAP web services using Java and Spring Framework.
+Maintained Oracle database schemas and stored procedures.
+
+Education
+M.Tech in Software Engineering — IIT Madras, 2017

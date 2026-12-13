@@ -1,0 +1,23 @@
+Priya Sharma
+priya.sharma@email.com
++91-9876543210
+
+Summary
+Experienced software engineer with 5+ years in cloud-native development.
+
+Skills
+Python, AWS, Docker, Kubernetes, Terraform, SQL, Git, Linux, REST API, CI/CD, React, Node.js, Redis, PostgreSQL, Jenkins, GitHub Actions
+
+Education
+B.Tech in Computer Science, VIT University, 2018
+
+Experience
+Senior Software Engineer — TechCorp Solutions, 2021–Present
+- Built event-driven microservices on AWS ECS Fargate
+- Designed CI/CD pipelines using GitHub Actions and ArgoCD
+- Implemented infrastructure as code with Terraform
+
+Software Engineer — DataFlow Inc, 2018–2021
+- Developed REST APIs using Python Flask and FastAPI
+- Managed MySQL and Redis clusters on AWS
+- Containerized 12 services using Docker and Kubernetes

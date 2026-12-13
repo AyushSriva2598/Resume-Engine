@@ -1,0 +1,23 @@
+Priya Nair
+priya.nair@outlook.com | 9988776655
+
+Summary
+Backend developer with 4 years experience building scalable cloud applications.
+
+Skills
+Python, AWS, Docker, Git, Linux, CI/CD, PostgreSQL, Flask, Celery
+
+Experience
+Backend Developer — FinServ Technologies
+Jun 2020 – Present
+Developed payment processing microservices in Python on AWS.
+Containerized applications using Docker and deployed on ECS.
+Implemented automated CI/CD pipelines with GitHub Actions.
+
+Junior Developer — WebSoft Pvt Ltd
+Aug 2018 – May 2020
+Built REST APIs using Flask and SQLAlchemy.
+Managed Linux servers and deployment scripts.
+
+Education
+B.E. in Computer Science — Anna University, 2018

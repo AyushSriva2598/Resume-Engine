@@ -1,0 +1,25 @@
+Rahul Sharma
+rahul.sharma@gmail.com | +91-9876543210
+
+Summary
+Senior Software Engineer with 6 years of experience in cloud-native development, microservices architecture, and DevOps practices.
+
+Skills
+Python, AWS, Docker, SQL, Git, Linux, REST API, CI/CD, Kubernetes, Terraform, Redis, TypeScript
+
+Experience
+Senior Software Engineer — CloudTech Solutions
+Mar 2021 – Present
+Architected event-driven microservices on AWS ECS Fargate serving 2M requests/day.
+Implemented CI/CD pipelines using GitHub Actions with automated security scanning.
+Managed infrastructure as code using Terraform across 3 AWS accounts.
+
+Software Engineer — DataFlow Inc
+Jul 2018 – Feb 2021
+Built RESTful APIs in Python/Flask deployed on Docker containers.
+Designed and optimized SQL databases handling 500GB+ data.
+Set up monitoring dashboards using CloudWatch and Grafana.
+
+Education
+B.Tech in Information Technology — VIT University, 2018
+AWS Solutions Architect Professional — 2023
