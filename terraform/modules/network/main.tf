@@ -76,14 +76,14 @@ resource "aws_route_table_association" "public" {
 resource "aws_security_group" "ecs_tasks" {
   name_prefix = "${var.project_prefix}-ecs-"
   vpc_id      = aws_vpc.main.id
-  description = "ECS tasks — egress only (pull from SQS, write to S3/DynamoDB)"
+  description = "ECS tasks - egress only (pull from SQS, write to S3/DynamoDB)"
 
   egress {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
-    description = "Allow all outbound — needed for ECR pull, SQS, S3, DynamoDB, CloudWatch"
+    description = "Allow all outbound - needed for ECR pull, SQS, S3, DynamoDB, CloudWatch"
   }
 
   tags = {
